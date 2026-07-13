@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+set -eu
+
+appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+exec "$appdir/usr/bin/librepods" "$@"

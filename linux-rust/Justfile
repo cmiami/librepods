@@ -1,70 +1,202 @@
-APP_NAME := "librepods"
-DESKTOP_FILE := "assets/me.kavishdevar.librepods.desktop"
-ICON_FILE := "assets/icon.png"
+set dotenv-load := false
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+
+app_name := "librepods"
+app_id := "io.github.cmiami.librepods"
+appdir := "build/AppDir"
+dist_dir := "dist"
 
 default: build-appimage
 
+# Run the same non-hardware checks used by CI.
+check: validate-metadata validate-assets validate-tray-protocol
+    cargo metadata --locked --format-version 1 >/dev/null
+    cargo fmt --all -- --check
+    cargo clippy --all-targets --all-features --locked -- -D warnings
+    cargo test --all-targets --all-features --locked
+
+# Exercise the optional Ayatana label over a real private D-Bus session. This
+# catches trait-only implementations that compile but never publish updates.
+validate-tray-protocol:
+    dbus-run-session -- cargo test \
+        --manifest-path third-party/ksni/Cargo.toml \
+        --locked --test tokio status_notifier_item \
+        -- --exact --test-threads=1
+
+validate-metadata:
+    appstreamcli validate --no-net flatpak/{{app_id}}.metainfo.xml
+    desktop-file-validate assets/{{app_id}}.desktop
+
+validate-assets:
+    bash scripts/check-release-assets.sh
+
+# Rebuild raster assets with the repository's pinned, deterministic renderer.
+render-assets:
+    bash scripts/render-assets.sh
+
+# Regenerate Flatpak's offline Cargo sources from the locked dependency graph.
+flatpak-sources:
+    python3 scripts/generate-flatpak-cargo-sources.py \
+        Cargo.lock flatpak/cargo-sources.json
+
 build:
-    cargo build --release
+    cargo build --release --locked
 
-prepare:
+# Build in a fixed, disposable AppDir. Cleanup runs even when a bundling tool fails.
+build-appimage:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    tmpdir="$(mktemp -d)"
-    echo "Building AppDir in: $tmpdir"
+    linuxdeploy_bin="$(type -P linuxdeploy || true)"
+    appimagetool_bin="$(type -P appimagetool || true)"
+    [[ -x "$linuxdeploy_bin" ]] || { echo "linuxdeploy is required" >&2; exit 1; }
+    [[ -x "$appimagetool_bin" ]] || { echo "appimagetool is required" >&2; exit 1; }
+    runtime_file="${APPIMAGE_RUNTIME_FILE:-}"
+    if [[ ! -f "$runtime_file" ]]; then
+        echo "APPIMAGE_RUNTIME_FILE must name a pinned type-2 runtime" >&2
+        exit 1
+    fi
+    patchelf_bin="${PATCHELF:-}"
+    if [[ ! -x "$patchelf_bin" ]]; then
+        echo "PATCHELF must name a pinned patchelf 0.19.1 executable" >&2
+        exit 1
+    fi
 
-    mkdir -p "$tmpdir/usr/bin"
-    mkdir -p "$tmpdir/usr/share/applications"
-    mkdir -p "$tmpdir/usr/share/icons/hicolor/256x256/apps"
+    verify_sha256() {
+        local file=$1
+        local expected=$2
+        local label=$3
+        local actual
+        actual="$(sha256sum "$file" | cut -d' ' -f1)"
+        if [[ "$actual" != "$expected" ]]; then
+            echo "$label checksum mismatch: $actual" >&2
+            exit 1
+        fi
+    }
 
-    cp target/release/{{APP_NAME}} "$tmpdir/usr/bin/"
-    cp assets/icon.png "$tmpdir/usr/share/icons/hicolor/256x256/apps/me.kavishdevar.librepods.png"
-    cp {{DESKTOP_FILE}} "$tmpdir/{{APP_NAME}}.desktop"
+    verify_sha256 "$linuxdeploy_bin" \
+        c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d linuxdeploy
+    verify_sha256 "$appimagetool_bin" \
+        ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 appimagetool
+    verify_sha256 "$runtime_file" \
+        2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d type-2-runtime
+    verify_sha256 "$patchelf_bin" \
+        6526398feccd54ab150e49ef643376c6ae37445fdc28b3320baf4aea59f9d536 patchelf
+    if [[ "$(uname -m)" != "x86_64" ]]; then
+        echo "The AppImage recipe currently supports x86_64 hosts only" >&2
+        exit 1
+    fi
 
-    printf '%s\n' \
-        '#!/bin/bash' \
-        'HERE="$(dirname "$(readlink -f "$0")")"' \
-        'exec "$HERE/usr/bin/librepods" "$@"' \
-        > "$tmpdir/AppRun"
+    cargo build --release --locked
+    just validate-metadata validate-assets
 
-    chmod +x "$tmpdir/AppRun"
-    echo "$tmpdir" > .appdir_path
+    repo_dir="$(pwd)"
+    appdir="$repo_dir/{{appdir}}"
+    output="$repo_dir/{{dist_dir}}/librepods-x86_64.AppImage"
+    staged_icon="$repo_dir/build/{{app_id}}.png"
+    staged_apprun="$repo_dir/build/AppRun"
+    license_file="../LICENSE"
+    [[ -f "$license_file" ]] || license_file="LICENSE"
 
-bundle:
+    rm -rf -- "$appdir"
+    rm -f -- "$output" "$staged_icon" "$staged_apprun"
+    mkdir -p "$appdir/usr/share/licenses/{{app_name}}" "$repo_dir/{{dist_dir}}" \
+        "$(dirname "$staged_icon")"
+    trap 'rm -rf -- "$appdir"; rm -f -- "$staged_icon" "$staged_apprun"' EXIT
+
+    install -Dm644 "$license_file" "$appdir/usr/share/licenses/{{app_name}}/LICENSE"
+    install -Dm644 flatpak/{{app_id}}.metainfo.xml \
+        "$appdir/usr/share/metainfo/{{app_id}}.metainfo.xml"
+    install -Dm644 assets/icon.png "$staged_icon"
+    install -Dm755 packaging/AppRun "$staged_apprun"
+
+    # Cargo already strips the application binary. Avoid linuxdeploy's bundled
+    # strip, which cannot read newer RELR sections on some host libraries.
+    NO_STRIP=1 PATCHELF="$patchelf_bin" "$linuxdeploy_bin" \
+        --appdir "$appdir" \
+        --executable "$repo_dir/target/release/{{app_name}}" \
+        --desktop-file "$repo_dir/assets/{{app_id}}.desktop" \
+        --icon-file "$staged_icon" \
+        --custom-apprun "$staged_apprun"
+
+    install -Dm644 assets/source/librepods-icon.svg \
+        "$appdir/usr/share/icons/hicolor/scalable/apps/{{app_id}}.svg"
+
+    export ARCH="${ARCH:-x86_64}"
+    export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
+    # Metadata was already checked with appstreamcli. Suppress appimagetool's
+    # legacy `.appdata.xml` filename check while keeping our `.metainfo.xml`.
+    "$appimagetool_bin" --no-appstream --runtime-file "$runtime_file" "$appdir" "$output"
+    echo "Created: $output"
+
+install-dev: build validate-metadata validate-assets
     #!/usr/bin/env bash
     set -euo pipefail
-    tmpdir="$(cat .appdir_path)"
 
-    linuxdeploy \
-        --appdir "$tmpdir" \
-        --executable "$tmpdir/usr/bin/{{APP_NAME}}" \
-        --desktop-file "$tmpdir/{{APP_NAME}}.desktop" \
-        --icon-file "$tmpdir/usr/share/icons/hicolor/256x256/apps/me.kavishdevar.librepods.png"
+    data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+    icon_dir="$data_home/icons/hicolor/512x512/apps"
+    scalable_icon_dir="$data_home/icons/hicolor/scalable/apps"
+    app_dir="$data_home/applications"
+    metainfo_dir="$data_home/metainfo"
 
-build-appimage: build prepare bundle
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmpdir="$(cat .appdir_path)"
-    mkdir -p dist
-    appimagetool "$tmpdir" "dist/LibrePods-x86_64.AppImage"
-    rm -rf "$tmpdir" .appdir_path
-    echo "Done!"
+    mkdir -p "$icon_dir" "$scalable_icon_dir" "$app_dir" "$metainfo_dir"
+    install -Dm644 assets/icon.png "$icon_dir/{{app_id}}.png"
+    install -Dm644 assets/source/librepods-icon.svg \
+        "$scalable_icon_dir/{{app_id}}.svg"
+    install -Dm644 flatpak/{{app_id}}.metainfo.xml \
+        "$metainfo_dir/{{app_id}}.metainfo.xml"
 
+    bin_path="$(realpath target/release/{{app_name}})"
+    sed "s|^Exec=.*|Exec=$bin_path|" assets/{{app_id}}.desktop \
+        > "$app_dir/{{app_id}}.desktop"
+    chmod 0644 "$app_dir/{{app_id}}.desktop"
 
+    gtk-update-icon-cache -f -t "$data_home/icons/hicolor" 2>/dev/null || true
+    update-desktop-database "$app_dir" 2>/dev/null || true
+    echo "Installed for development. Run: $bin_path"
+
+# Create an offline-capable, reproducible source archive from the committed tree.
 tarball version:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo vendor vendor
-    mkdir -p dist .cargo
-    cat > .cargo/config.toml <<'EOF'
-    [source.crates-io]
-    replace-with = "vendored-sources"
-    [source.vendored-sources]
-    directory = "vendor"
-    EOF
-    TAR="librepods-v{{version}}-source.tar.gz"
-    tar -czf "dist/${TAR}" \
-      --transform "s,^,librepods-v{{version}}/," \
-      Cargo.toml Cargo.lock src vendor .cargo assets flatpak
-    echo "Created: dist/${TAR}"
+    version={{quote(version)}}
+
+    if [[ ! "$version" =~ ^[0-9A-Za-z._-]+$ ]]; then
+        echo "Invalid version: $version" >&2
+        exit 1
+    fi
+
+    if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+        echo "Refusing to archive a dirty working tree" >&2
+        exit 1
+    fi
+
+    manifest_version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)"
+    if [[ "$manifest_version" != "$version" ]]; then
+        echo "Cargo.toml version ($manifest_version) does not match $version" >&2
+        exit 1
+    fi
+
+    repo_root="$(git rev-parse --show-toplevel)"
+    work_dir="$(mktemp -d)"
+    package="librepods-v$version"
+    source_dir="$work_dir/$package"
+    output="$(pwd)/{{dist_dir}}/$package-source.tar.gz"
+    trap 'rm -rf -- "$work_dir"' EXIT
+
+    mkdir -p "$source_dir/.cargo" "{{dist_dir}}"
+    git -C "$repo_root" archive --format=tar HEAD:linux-rust | tar -xf - -C "$source_dir"
+    install -Dm644 "$repo_root/LICENSE" "$source_dir/LICENSE"
+    (
+        cd "$source_dir"
+        cargo vendor --locked --versioned-dirs vendor > .cargo/config.toml
+        CARGO_TARGET_DIR="$work_dir/target" \
+            cargo test --all-targets --all-features --frozen --offline
+        CARGO_TARGET_DIR="$work_dir/target" \
+            cargo build --release --frozen --offline
+    )
+
+    source_date_epoch="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
+    tar --sort=name --mtime="@$source_date_epoch" --owner=0 --group=0 \
+        --numeric-owner -C "$work_dir" -cf - "$package" | gzip -n > "$output"
+    echo "Created: $output"

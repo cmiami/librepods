@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="shell" x1="238" y1="150" x2="808" y2="878" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="0.58" stop-color="#EEF2F8"/>
+      <stop offset="1" stop-color="#BCC8D9"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="512" y1="146" x2="512" y2="470" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCE4EF"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="170%">
+      <feDropShadow dx="0" dy="34" stdDeviation="38" flood-color="#18233A" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="148" y="176" width="728" height="688" rx="222" fill="url(#shell)" stroke="#AEBBCF" stroke-width="10"/>
+    <path d="M150 430c9-152 99-254 250-254h224c151 0 241 102 250 254-97 34-216 51-362 51S247 464 150 430Z" fill="url(#lid)"/>
+    <path d="M151 431c100 34 220 51 361 51 142 0 262-17 361-51" fill="none" stroke="#A8B5C8" stroke-width="12"/>
+    <rect x="404" y="430" width="216" height="24" rx="12" fill="#91A0B6" opacity="0.5"/>
+    <circle cx="512" cy="606" r="19" fill="#43C980" stroke="#D9F8E8" stroke-width="8"/>
+  </g>
+</svg>

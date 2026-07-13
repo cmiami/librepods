@@ -1,0 +1,45 @@
+[graph]
+targets = [
+  "aarch64-unknown-linux-gnu",
+  "x86_64-unknown-linux-gnu",
+]
+all-features = true
+
+[advisories]
+ignore = [
+  # quick-xml is only used by wayland-scanner's proc macro to parse the fixed,
+  # vendored Wayland protocol XML at compile time. No untrusted XML reaches it.
+  { id = "RUSTSEC-2026-0194", reason = "build-time Wayland code generation only; no untrusted XML input" },
+  { id = "RUSTSEC-2026-0195", reason = "build-time Wayland code generation only; no untrusted XML input" },
+  # Latest Iced 0.14 still pulls ttf-parser through its text stack. This is an
+  # unmaintained notice, not a vulnerability; remove once Iced replaces it.
+  { id = "RUSTSEC-2026-0192", reason = "unmaintained transitive dependency in latest Iced; no reported vulnerability" },
+]
+
+[licenses]
+confidence-threshold = 0.8
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

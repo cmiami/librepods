@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=LibrePods Rust Fork
+Comment=Control AirPods and manage audio handoff on Linux
+Exec=librepods
+Icon=io.github.cmiami.librepods
+Type=Application
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=AirPods;Bluetooth;Audio;Headphones;Handoff;
+StartupNotify=true
+StartupWMClass=io.github.cmiami.librepods

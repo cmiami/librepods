@@ -1,7 +1,10 @@
-**/*.flatpak
-repo
-dist
-build-dir
-vendor
-.cargo
-.flatpak-builder
+*.flatpak
+*.pyc
+__pycache__/
+/.cargo/
+/.flatpak-builder/
+/build/
+/build-dir/
+/dist/
+/repo/
+/vendor/

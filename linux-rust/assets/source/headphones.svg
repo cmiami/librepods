@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="metal" x1="212" y1="204" x2="812" y2="836" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="0.56" stop-color="#E6ECF5"/>
+      <stop offset="1" stop-color="#AEBBD0"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="170%">
+      <feDropShadow dx="0" dy="30" stdDeviation="34" flood-color="#17223A" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M214 508V395c0-197 125-321 298-321s298 124 298 321v113h-94V399c0-141-82-230-204-230s-204 89-204 230v109h-94Z" fill="url(#metal)" stroke="#AAB8CD" stroke-width="10"/>
+    <rect x="132" y="404" width="244" height="460" rx="112" fill="url(#metal)" stroke="#9EACC1" stroke-width="12"/>
+    <rect x="648" y="404" width="244" height="460" rx="112" fill="url(#metal)" stroke="#9EACC1" stroke-width="12"/>
+    <rect x="176" y="463" width="154" height="340" rx="76" fill="#33405A"/>
+    <rect x="694" y="463" width="154" height="340" rx="76" fill="#33405A"/>
+  </g>
+</svg>

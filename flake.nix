@@ -1,12 +1,11 @@
 {
-  description = "AirPods liberated from Apple's ecosystem";
+  description = "LibrePods AirPods controls and handoff integration for Linux";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     crane.url = "github:ipetkov/crane";
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-compat.url = "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz";
-    systems.url = "github:nix-systems/default";
     treefmt-nix.url = "github:numtide/treefmt-nix";
   };
 
@@ -15,11 +14,13 @@
       self,
       crane,
       flake-parts,
-      systems,
       ...
     }:
     flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = import systems;
+      systems = [
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
       imports = [
         inputs.treefmt-nix.flakeModule
       ];
@@ -32,6 +33,7 @@
           ...
         }:
         let
+          appId = "io.github.cmiami.librepods";
           buildInputs =
             with pkgs;
             [
@@ -54,9 +56,6 @@
               wayland
               libxkbcommon
               vulkan-loader
-            ]
-            ++ pkgs.lib.optionals pkgs.stdenv.isDarwin [
-              pkgs.libiconv
             ];
 
           nativeBuildInputs = with pkgs; [
@@ -71,7 +70,8 @@
             fileset = lib.fileset.unions [
               # Default files from crane (Rust and cargo files)
               (craneLib.fileset.commonCargoSources unfilteredRoot)
-              (lib.fileset.maybeMissing ./linux-rust/assets/font)
+              # Rust embeds the application icon and device artwork at compile time.
+              (lib.fileset.maybeMissing ./linux-rust/assets)
             ];
           };
 
@@ -87,20 +87,32 @@
             // {
               cargoArtifacts = craneLib.buildDepsOnly commonArgs;
 
-              doCheck = false;
+              doCheck = true;
+              cargoTestExtraArgs = "--all-targets --all-features";
 
               # Wrap the binary after build to set runtime library path
               postInstall = ''
+                install -Dm644 ${./linux-rust/assets/io.github.cmiami.librepods.desktop} \
+                  $out/share/applications/${appId}.desktop
+                install -Dm644 ${./linux-rust/assets/icon.png} \
+                  $out/share/icons/hicolor/512x512/apps/${appId}.png
+                install -Dm644 ${./linux-rust/assets/source/librepods-icon.svg} \
+                  $out/share/icons/hicolor/scalable/apps/${appId}.svg
+                install -Dm644 ${./linux-rust/flatpak/io.github.cmiami.librepods.metainfo.xml} \
+                  $out/share/metainfo/${appId}.metainfo.xml
+                install -Dm644 ${./LICENSE} \
+                  $out/share/licenses/librepods/LICENSE
+
                 wrapProgram $out/bin/librepods \
-                  --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath buildInputs}
+                  --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath buildInputs} \
+                  --prefix PATH : ${lib.makeBinPath [ pkgs.pulseaudio ]}
               '';
 
               meta = {
-                description = "AirPods liberated from Apple's ecosystem";
-                homepage = "https://github.com/kavishdevar/librepods";
-                license = pkgs.lib.licenses.gpl3Only;
-                maintainers = [ "kavishdevar" ];
-                platforms = pkgs.lib.platforms.unix;
+                description = "AirPods controls and confirmed audio handoff for Linux";
+                homepage = "https://github.com/cmiami/librepods";
+                license = pkgs.lib.licenses.agpl3Only;
+                platforms = pkgs.lib.platforms.linux;
                 mainProgram = "librepods";
               };
             }
@@ -115,6 +127,7 @@
           apps.default = {
             type = "app";
             program = lib.getExe librepods;
+            meta.description = "AirPods controls and confirmed audio handoff for Linux";
           };
 
           devShells.default = craneLib.devShell {

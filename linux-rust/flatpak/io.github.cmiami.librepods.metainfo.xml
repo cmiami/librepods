@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.cmiami.librepods</id>
+  <name>LibrePods Rust Fork</name>
+  <summary>Control AirPods and manage audio handoff on Linux</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+
+  <developer id="io.github.cmiami">
+    <name>cmiami and contributors</name>
+  </developer>
+
+  <description>
+    <p>
+      LibrePods Rust Fork is an independent, unofficial fork of the LibrePods
+      project. It is not affiliated with or endorsed by the official LibrePods
+      project or its maintainers. It integrates AirPods controls with Linux
+      desktops, displays battery status, controls supported listening modes,
+      responds to ear detection, and can move audio to connected AirPods.
+    </p>
+    <p>
+      Support varies by AirPods model, Bluetooth adapter, and desktop audio
+      configuration.
+    </p>
+    <p>
+      AirPods, AirPods Pro, and AirPods Max are trademarks of Apple Inc. This
+      software is not affiliated with or endorsed by Apple Inc.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.cmiami.librepods.desktop</launchable>
+  <provides>
+    <binary>librepods</binary>
+  </provides>
+  <url type="homepage">https://github.com/cmiami/librepods</url>
+  <url type="bugtracker">https://github.com/cmiami/librepods/issues</url>
+  <url type="vcs-browser">https://github.com/cmiami/librepods</url>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.1.0" date="2025-11-10">
+      <description>
+        <p>Initial Linux Rust application release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

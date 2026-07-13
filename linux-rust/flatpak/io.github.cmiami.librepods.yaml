@@ -1,0 +1,63 @@
+app-id: io.github.cmiami.librepods
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+
+command: librepods
+
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  # X11 clients need shared IPC for MIT-SHM; Wayland remains the preferred path.
+  - --share=ipc
+  - --socket=pulseaudio
+  # Flatpak requires the host network namespace for AF_BLUETOOTH sockets.
+  # The application has no IP-network client or server code.
+  - --share=network
+  - --system-talk-name=org.bluez
+  - --allow=bluetooth
+  # MPRIS playback control and StatusNotifierItem tray registration.
+  - --talk-name=org.mpris.MediaPlayer2.*
+  - --talk-name=org.kde.StatusNotifierWatcher
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/librepods/cargo
+    CARGO_NET_OFFLINE: 'true'
+    RUSTUP_HOME: /usr/lib/sdk/rust-stable
+
+modules:
+  - name: librepods
+    buildsystem: simple
+    build-options:
+      env:
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - appstreamcli validate --no-net flatpak/io.github.cmiami.librepods.metainfo.xml
+      - desktop-file-validate assets/io.github.cmiami.librepods.desktop
+      - cargo build --release --frozen --offline
+      - install -Dm755 target/release/librepods ${FLATPAK_DEST}/bin/librepods
+      - install -Dm644 assets/icon.png ${FLATPAK_DEST}/share/icons/hicolor/512x512/apps/io.github.cmiami.librepods.png
+      - install -Dm644 assets/source/librepods-icon.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/io.github.cmiami.librepods.svg
+      - install -Dm644 assets/io.github.cmiami.librepods.desktop ${FLATPAK_DEST}/share/applications/${FLATPAK_ID}.desktop
+      - install -Dm644 flatpak/io.github.cmiami.librepods.metainfo.xml ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      - install -Dm644 LICENSE ${FLATPAK_DEST}/share/licenses/librepods/LICENSE
+    sources:
+      # Generated from Cargo.lock; refresh with `just flatpak-sources`.
+      - cargo-sources.json
+      # Build the checked-out branch instead of an obsolete release archive.
+      - type: dir
+        path: ..
+        skip:
+          - target
+          - build
+          - build-dir
+          - dist
+          - repo
+          - .flatpak-builder
+      - type: file
+        path: ../../LICENSE
+        dest-filename: LICENSE
