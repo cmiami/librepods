@@ -7,9 +7,7 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-only</project_license>
 
-  <developer id="io.github.cmiami">
-    <name>cmiami and contributors</name>
-  </developer>
+  <developer_name>cmiami and contributors</developer_name>
 
   <description>
     <p>
@@ -35,7 +33,6 @@
   </provides>
   <url type="homepage">https://github.com/cmiami/librepods</url>
   <url type="bugtracker">https://github.com/cmiami/librepods/issues</url>
-  <url type="vcs-browser">https://github.com/cmiami/librepods</url>
 
   <content_rating type="oars-1.1" />
 
